@@ -1,5 +1,10 @@
 import { serve } from '@hono/node-server'
-import app from './app.js'
+import { Hono } from 'hono'
+import author from './routes/author.ts'
+
+const app = new Hono()
+
+app.route('/authors',author)
 
 serve({
   fetch: app.fetch,
