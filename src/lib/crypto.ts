@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
 export async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex")
@@ -12,6 +12,13 @@ export async function verifyPassword(password: string, storedHash: string) {
   const derived = await scryptAsync(password, salt)
 
   return timingSafeEqual(stored, derived)
+}
+
+export function generateApiKey() {
+  const raw = randomBytes(32).toString("base64")
+  const hash = createHash("sha256").update(raw).digest("hex") // 右侧被截断，可能是 "hex"
+  const prefix = raw.slice(0, 8)
+  return { raw, hash, prefix }
 }
 
 async function scryptAsync(password: string, salt: string) {
