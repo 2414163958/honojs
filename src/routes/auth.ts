@@ -4,6 +4,8 @@ import { sValidator } from '@hono/standard-validator'
 import { db } from "../db/db.ts"
 import { UserTable } from "../db/schema.ts"
 import { hashPassword, verifyPassword } from "../lib/crypto.ts"
+import { sign } from "hono/jwt"
+import { env } from "../data/env.ts"
 
 const app = new Hono()
 
@@ -16,6 +18,8 @@ const loginSchema = z.object({
   email: z.email().min(1),
   password: z.string().min(1),
 })
+
+const JWT_EXPIRATION_SECONDS = 5 * 60
 
 app.post("/register", sValidator("json", registerSchema), async c => {
   const { email, password } = c.req.valid("json")
@@ -46,7 +50,10 @@ app.post("/login", sValidator("json", loginSchema), async c => {
     return c.json({ error: "Invalid email or password" }, 401)
   }
 
-  return c.json(user, 201)
+  const now = Math.floor(Date.now() / 1000)
+
+  const token = await sign({ exp: now + JWT_EXPIRATION_SECONDS,sub:user.id,email:user.email},env.JWT_SECRET)
+  return c.json({token})
 })
 
 
