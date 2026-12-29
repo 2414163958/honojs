@@ -4,9 +4,13 @@ import { sValidator } from '@hono/standard-validator'
 import { db } from "../db/db.ts"
 import { AuthorTable } from "../db/schema.ts"
 import { eq } from "drizzle-orm"
+import { apiKeyAuth, type ApiKeyEnv } from "../middleware/auth.ts"
+
 
 const app = new Hono()
 
+const protectedApp = new Hono<ApiKeyEnv>()
+protectedApp.use(apiKeyAuth)
 
 const createAuthorSchema = z.object({
   name:z.string().min(1).max(100),
@@ -19,13 +23,13 @@ const updateAuthorSchema = z.object({
 })
 
 
-app.get('/', async (c) => {
+protectedApp.get('/', async (c) => {
 
   const authors = await db.query.AuthorTable.findMany()
   return c.json(authors,200)
 })
 
-app.get('/:id',async (c)=>{
+protectedApp.get('/:id',async (c)=>{
   const id = c.req.param('id')
   const author = await db.query.AuthorTable.findFirst({
     where:{
@@ -38,14 +42,14 @@ app.get('/:id',async (c)=>{
   return c.json(author,200)
 })
 
-app.post('/',sValidator("json",createAuthorSchema),async (c)=>{
+protectedApp.post('/',sValidator("json",createAuthorSchema),async (c)=>{
   const data = c.req.valid('json')
 
   const [author] = await db.insert(AuthorTable).values(data).returning()
   return c.json(author,201)
 })
 
-app.put('/:id',sValidator("json",updateAuthorSchema),async (c)=>{
+protectedApp.put('/:id',sValidator("json",updateAuthorSchema),async (c)=>{
   const id = c.req.param('id')
   const data = c.req.valid('json')
 
@@ -57,12 +61,15 @@ app.put('/:id',sValidator("json",updateAuthorSchema),async (c)=>{
   return c.json(author,201)
 })
 
-app.delete('/:id', async (c)=>{
+protectedApp.delete('/:id', async (c)=>{
   const id = c.req.param('id')
 
   await db.delete(AuthorTable).where(eq(AuthorTable.id,id))
 
   return c.body(null,204)
 })
+
+
+app.route('/',protectedApp)
 
 export default app
