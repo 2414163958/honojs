@@ -1,23 +1,86 @@
 import { Hono } from "hono"
+import z from "zod"
+import { sValidator } from '@hono/standard-validator'
 
 const app = new Hono()
 
-
-const authors = [
-  {id:1,name:'qq'},
-  {id:2,name:'wx'}
+const authors:{id:string,name:string,birthday?:Date|null}[] = [
+  {
+    id:"1",
+    name:'qq',
+    birthday:new Date()
+  },
+  {
+    id:"2",
+    name:'wx',
+  }
 ]
+
+const createAuthorSchema = z.object({
+  name:z.string().min(1).max(100),
+  birthday:z.coerce.date().optional()
+})
+
+const updateAuthorSchema = z.object({
+  name:z.string().min(1).max(100).optional(),
+  birthday:z.coerce.date().nullable().optional()
+})
+
+
 app.get('/', (c) => {
   return c.json(authors,200)
 })
 
 app.get('/:id',(c)=>{
   const id = c.req.param('id')
-  const author = authors.find(author=>author.id===parseInt(id))
+  const author = authors.find(author=> author.id === id )
   if(!author){
     return c.json({message:'author not found'},404)
   }
   return c.json(author,200)
+})
+
+app.post('/',sValidator("json",createAuthorSchema),(c)=>{
+  const data = c.req.valid('json')
+  const author = {
+    id: crypto.randomUUID(),
+    ...data
+  }
+  authors.push(author)
+  return c.json(author,201)
+})
+
+app.put('/:id',sValidator("json",updateAuthorSchema),(c)=>{
+  const id = c.req.param('id')
+  const data = c.req.valid('json')
+
+  const author = authors.find(author=> author.id === id )
+  if(!author){
+    return c.json({message:'author not found'},404)
+  }
+
+  if(data.name !== undefined){
+    author.name = data.name
+  }
+
+  if(data.birthday !== undefined){
+    author.birthday = data.birthday
+  }
+
+  return c.json(author,201)
+})
+
+app.delete('/:id',(c)=>{
+  const id = c.req.param('id')
+
+  const index = authors.findIndex(author=> author.id === id )
+  if(index === -1){
+    return c.json({message:'author not found'},404)
+  }
+
+  authors.splice(index,1)
+
+  return c.body(null,204)
 })
 
 export default app
